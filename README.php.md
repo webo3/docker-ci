@@ -10,20 +10,22 @@ Source: [github.com/webo3/docker-ci](https://github.com/webo3/docker-ci)
 | Tag | Example | Contents |
 |---|---|---|
 | `<php>` | `8.4` | PHP on Debian |
+| `<php>-trixie` | `8.4-trixie` | PHP on Debian 13 (trixie) |
 | `<php>-alpine` | `8.4-alpine` | PHP on Alpine |
 | `<php>-node<node>` | `8.4-node24` | PHP and Node.js on Debian |
+| `<php>-node<node>-trixie` | `8.4-node24-trixie` | PHP and Node.js on Debian 13 (trixie) |
 | `<php>-node<node>-alpine` | `8.4-node24-alpine` | PHP and Node.js on Alpine |
 | `latest` | | Newest PHP on Debian |
 
 Maintained tags are rebuilt for every PHP and Node.js patch release, and weekly for OS security
-fixes:
+fixes. The Debian tags without a suffix (`8.4`, `8.4-node24`) are on Debian 12 (bookworm).
 
-| PHP | Debian | Alpine | Node.js |
-|---|---|---|---|
-| 8.5 | ✓ | ✓ | 22, 24, 26 |
-| 8.4 | ✓ | ✓ | 22, 24, 26 |
-| 8.3 | ✓ | ✓ | 22 |
-| 8.2 | ✓ | | 22 |
+| PHP | Debian 12 | Debian 13 | Alpine | Node.js |
+|---|---|---|---|---|
+| 8.5 | ✓ | ✓ | ✓ | 22, 24, 26 |
+| 8.4 | ✓ | ✓ | ✓ | 22, 24, 26 |
+| 8.3 | ✓ | | ✓ | 22 |
+| 8.2 | ✓ | | | 22 |
 
 Older tags (PHP 5.6 to 8.1, `8.2-alpine`, Node.js 16 to 20) are still available but no longer
 updated.
