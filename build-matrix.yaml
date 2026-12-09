@@ -157,6 +157,10 @@ php_images:
     php: php:8.5.13-fpm-alpine3.24
     tags: [8.5-alpine]
 
+  - base: alpine-base:3.25
+    php: php:8.6.0-fpm-alpine3.25
+    tags: [8.6-alpine]
+
   # --- Debian (PHP 5.6, 7.0 and 7.1 are Debian-only) -------------------------
   - base: debian-base:stretch
     php: php:5.6.40-fpm-stretch
@@ -222,6 +226,11 @@ php_images:
   - base: debian-base:trixie
     php: php:8.5.13-fpm-trixie
     tags: [8.5-trixie]
+
+  # PHP 8.6 is trixie-only, so its unsuffixed tag is on trixie.
+  - base: debian-base:trixie
+    php: php:8.6.0-fpm-trixie
+    tags: ["8.6", 8.6-trixie]
 
 # =============================================================================
 # TIER 3: PHP + Node images
@@ -317,6 +326,18 @@ php_node_images:
   - base: 8.5-alpine
     node: node:26.15.0-alpine3.24
     tags: [8.5-node26-alpine]
+
+  - base: 8.6-alpine
+    node: node:22.24.0-alpine3.25
+    tags: [8.6-node22-alpine]
+
+  - base: 8.6-alpine
+    node: node:24.24.0-alpine3.25
+    tags: [8.6-node24-alpine]
+
+  - base: 8.6-alpine
+    node: node:26.15.0-alpine3.25
+    tags: [8.6-node26-alpine]
 
   # --- Debian ---------------------------------------------------------------
   - base: "7.2"
@@ -415,3 +436,15 @@ php_node_images:
   - base: 8.5-trixie
     node: node:26.15.0-trixie-slim
     tags: [8.5-node26-trixie]
+
+  - base: "8.6"
+    node: node:22.24.0-trixie-slim
+    tags: [8.6-node22, 8.6-node22-trixie]
+
+  - base: "8.6"
+    node: node:24.24.0-trixie-slim
+    tags: [8.6-node24, 8.6-node24-trixie]
+
+  - base: "8.6"
+    node: node:26.15.0-trixie-slim
+    tags: [8.6-node26, 8.6-node26-trixie]

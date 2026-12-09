@@ -22,10 +22,14 @@ fixes. The Debian tags without a suffix (`8.4`, `8.4-node24`) are on Debian 12 (
 
 | PHP | Debian 12 | Debian 13 | Alpine | Node.js |
 |---|---|---|---|---|
+| 8.6 | | ✓ | ✓ | 22, 24, 26 |
 | 8.5 | ✓ | ✓ | ✓ | 22, 24, 26 |
 | 8.4 | ✓ | ✓ | ✓ | 22, 24, 26 |
 | 8.3 | ✓ | | ✓ | 22 |
 | 8.2 | ✓ | | | 22 |
+
+PHP 8.6 is only built on Debian 13, so its tags without a suffix (`8.6`, `8.6-node24`) are on
+trixie. PHP 8.6 Alpine images are on Alpine 3.25; PHP 8.3 to 8.5 on Alpine 3.24.
 
 Older tags (PHP 5.6 to 8.1, `8.2-alpine`, Node.js 16 to 20) are still available but no longer
 updated.
