@@ -9,6 +9,7 @@ Source: [github.com/webo3/docker-ci](https://github.com/webo3/docker-ci)
 
 | Tag | Status |
 |---|---|
+| `3.25` | Maintained |
 | `3.24`, `latest` | Maintained |
 | `3.22` | Maintained |
 | `3.20`, `3.16`, `3.15`, `3.12` | No longer updated |

@@ -72,6 +72,10 @@ base_images:
     from: alpine:3.24.4
     tags: ["alpine-base:3.24", "alpine-base:latest"]
 
+  - distro: alpine
+    from: alpine:3.25.0
+    tags: ["alpine-base:3.25"]
+
   - distro: debian
     from: debian:stretch-slim
     frozen: true
@@ -90,6 +94,10 @@ base_images:
   - distro: debian
     from: debian:12.15-slim
     tags: ["debian-base:bookworm", "debian-base:latest"]
+
+  - distro: debian
+    from: debian:13.8-slim
+    tags: ["debian-base:trixie"]
 
 # =============================================================================
 # TIER 1: standalone images (the upstream FROM is pinned inside each Dockerfile)
