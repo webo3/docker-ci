@@ -17,6 +17,8 @@ Docker images for CI pipelines, built and published by GitHub Actions for `linux
 - Images are built in three tiers: OS base → PHP → PHP + Node.js.
 - Every image is tested before it is published. Tags only move once both platforms pass.
 - **Pull request:** the changed images, and the images built on them, are built and tested.
+  A PR that changes `.github/workflows/` or `ci/` also builds the `canary` images listed in
+  `build-matrix.yaml`.
 - **Merge to `main`:** the same images are published to Docker Hub.
 - **Every Monday:** all maintained images are rebuilt to pick up OS security fixes.
 - **Renovate** opens PRs for PHP, Node.js and OS patch releases, and for GitHub Actions

@@ -11,7 +11,8 @@ Commands:
 
 Plan modes:
   push      Images whose definition changed since --base-ref, plus their descendants.
-  pr        Same selection, pushed to the staging registry under -pr<N> tags.
+  pr        Same selection, pushed to the staging registry under -pr<N> tags. When the PR
+            changes the CI itself (CI_PATHS), the `canary` images are built too.
   schedule  Every non-frozen image (weekly rebuild for OS security fixes).
   dispatch  --images "all" or a comma-separated list of tags.
 
@@ -32,6 +33,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MATRIX_FILE = "build-matrix.yaml"
+# Changes here affect how every image is built and tested, but not what an image contains.
+CI_PATHS = (".github/workflows/", "ci/")
 
 # (matrix key, kind, tier)
 TIERS = (
@@ -179,6 +182,7 @@ class Matrix:
         self.errors: list[str] = []
         self.images: list[Image] = []
         self.by_id: dict[str, Image] = {}
+        self.canary: list[Image] = []
         if not isinstance(data, dict):
             raise MatrixError(f"{MATRIX_FILE} is not a mapping")
         self.registry = str(data.get("registry", "")).rstrip("/")
@@ -188,7 +192,7 @@ class Matrix:
             self.errors.append("`registry` is required")
         if not self.platforms:
             self.errors.append("`platforms` must list at least one platform")
-        unknown_top = set(data) - {"registry", "staging_registry", "platforms"} - {k for k, _, _ in TIERS}
+        unknown_top = set(data) - {"registry", "staging_registry", "platforms", "canary"} - {k for k, _, _ in TIERS}
         if unknown_top:
             self.errors.append(f"unknown top-level keys: {', '.join(sorted(unknown_top))}")
 
@@ -206,6 +210,20 @@ class Matrix:
                     self.errors.append(f"{where}: id {img.id!r} is already used")
                 self.by_id[img.id] = img
         self._check_unique_tags()
+        self._resolve_canary(data.get("canary") or [])
+
+    def _resolve_canary(self, names) -> None:
+        if not isinstance(names, list):
+            self.errors.append("`canary` must be a list of image tags")
+            return
+        for name in names:
+            img = self.find(str(name))
+            if img is None:
+                self.errors.append(f"canary: no image has the tag {name!r}")
+            elif img.frozen:
+                self.errors.append(f"canary: {name!r} is frozen; pick a maintained image")
+            elif img not in self.canary:
+                self.canary.append(img)
 
     def _build(self, entry, kind, tier, where, tier_ids, source) -> Image | None:
         if not isinstance(entry, dict):
@@ -367,6 +385,11 @@ def select_changed(new: Matrix, old: Matrix) -> set[str]:
     return selected
 
 
+def changed_ci_files(base_ref: str) -> list[str]:
+    r = git("diff", "--name-only", base_ref, "HEAD", "--", *CI_PATHS, check=False)
+    return r.stdout.split() if r.returncode == 0 else []
+
+
 def select_named(m: Matrix, names: list[str], include_frozen: bool, with_children: bool) -> set[str]:
     if [n.lower() for n in names] == ["all"]:
         return select_all(m, include_frozen)
@@ -482,6 +505,12 @@ def cmd_plan(args) -> int:
         selected = select_changed(m, old) if old else select_all(m, include_frozen=False)
         if old is None:
             reason += ": building every non-frozen image"
+        elif args.mode == "pr":
+            ci_files = changed_ci_files(args.base_ref)
+            if ci_files:
+                selected |= {img.id for img in m.canary}
+                shown = ", ".join(ci_files[:3]) + (", ..." if len(ci_files) > 3 else "")
+                reason += f"; the CI changed ({shown}), so the canary images are built too"
     elif args.mode == "schedule":
         selected, reason = select_all(m, include_frozen=False), "scheduled rebuild of every non-frozen image"
     else:
