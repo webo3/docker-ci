@@ -1,0 +1,54 @@
+# Base Alpine Image with Common Tools
+# This is the foundation layer containing only essential system tools
+# All other images (PHP, Node, etc.) should be built FROM this image
+# FROM_IMAGE (e.g. alpine:3.24.4) comes from build-matrix.yaml; build locally with:
+#   ./scripts/build-local.sh alpine-base:3.24
+
+ARG FROM_IMAGE
+
+FROM ${FROM_IMAGE}
+
+# Re-declare ARG after FROM
+ARG FROM_IMAGE
+
+# Install common system tools and runtime dependencies
+# These are needed by most application images regardless of language.
+# `apk upgrade` pulls in security fixes for packages already in the upstream image,
+# so the weekly CI rebuild ships them without waiting for a new Alpine point release.
+RUN apk upgrade --no-cache && apk add --no-cache \
+        # Shell and core utilities
+        bash \
+        ca-certificates \
+        # Version control and file transfer
+        git \
+        rsync \
+        openssh \
+        # Network and security
+        openssl \
+        wget \
+        curl \
+        gnupg \
+        # Compression utilities
+        brotli \
+        bzip2 \
+        gzip \
+        tar \
+        unzip \
+        zlib \
+        # C++ standard library (needed by many compiled extensions)
+        libstdc++ \
+        # Cloud CLI tools
+        aws-cli \
+    && update-ca-certificates \
+    # Clean apk cache
+    && rm -rf /var/cache/apk/* /tmp/* /var/tmp/*
+
+# Set bash as default shell
+SHELL ["/bin/bash", "-c"]
+
+WORKDIR /app
+
+# Add metadata
+LABEL maintainer="webo3" \
+      description="Base Alpine image with common system tools" \
+      org.opencontainers.image.base.name="${FROM_IMAGE}"

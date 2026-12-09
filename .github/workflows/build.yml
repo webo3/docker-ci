@@ -1,0 +1,190 @@
+name: build
+
+# Builds the images defined in build-matrix.yaml.
+#
+#   push to main        images whose definition changed since the last successful push run
+#                       (plus their children) -> Docker Hub
+#   pull request        the same selection -> ghcr.io/<owner>/<repo>-staging:<image>-pr<N>
+#                       (lets later tiers build on top, and lets Renovate automerge on green)
+#   schedule (weekly)   every non-frozen image -> Docker Hub (OS security fixes)
+#   workflow_dispatch   the images you name (frozen ones too, on request) -> Docker Hub
+#
+# Tiers run in order (base/standalone -> php -> php+node); each image is built by
+# build-image.yml. `build-result` is the single status check to require on main.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 4 * * 1" # Mondays 04:17 UTC
+  workflow_dispatch:
+    inputs:
+      images:
+        description: "Tags to build, comma-separated (e.g. 8.4-alpine, 8.4-node24), or 'all'"
+        required: true
+        default: all
+      include_frozen:
+        description: Also build frozen (EOL) images
+        type: boolean
+        default: false
+      with_children:
+        description: Also rebuild the images built FROM the selected ones
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  # One publishing run at a time; PR runs replace each other.
+  group: build-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  prepare:
+    # PRs from forks have no access to the registries' credentials.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tier1: ${{ steps.plan.outputs.tier1 }}
+      tier2: ${{ steps.plan.outputs.tier2 }}
+      tier3: ${{ steps.plan.outputs.tier3 }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # change detection reads older revisions
+          persist-credentials: false
+
+      - name: Validate build-matrix.yaml
+        run: python3 ci/matrix.py validate
+
+      # Comparing with the last *successful* push run (not just the previous commit) means
+      # the changes of a failed or cancelled run are picked up again by the next one.
+      - name: Find the last published commit
+        id: baseline
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow build.yml --branch main \
+                  --event push --status success --limit 1 --json headSha --jq '.[0].headSha // ""')
+          echo "Last successful push run: ${sha:-none}"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Select images
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          BASELINE: ${{ steps.baseline.outputs.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          IMAGES: ${{ inputs.images }}
+          INCLUDE_FROZEN: ${{ inputs.include_frozen }}
+          WITH_CHILDREN: ${{ inputs.with_children }}
+        run: |
+          case "$EVENT" in
+            push)
+              python3 ci/matrix.py plan --mode push --base-ref "$BASELINE" ;;
+            pull_request)
+              python3 ci/matrix.py plan --mode pr --base-ref "$PR_BASE" \
+                --pr "$PR_NUMBER" --repository "$GITHUB_REPOSITORY" ;;
+            schedule)
+              python3 ci/matrix.py plan --mode schedule ;;
+            workflow_dispatch)
+              args=(--mode dispatch --images "$IMAGES")
+              [ "$INCLUDE_FROZEN" = true ] && args+=(--include-frozen)
+              [ "$WITH_CHILDREN" = true ] && args+=(--with-children)
+              python3 ci/matrix.py plan "${args[@]}" ;;
+          esac
+
+  tier1:
+    name: base
+    needs: prepare
+    if: needs.prepare.outputs.tier1 != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.prepare.outputs.tier1) }}
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/build-image.yml
+    with:
+      image: ${{ toJSON(matrix.image) }}
+    secrets: inherit
+
+  tier2:
+    name: php
+    needs: [prepare, tier1]
+    if: >-
+      !cancelled() && needs.prepare.result == 'success' && needs.tier1.result != 'failure'
+      && needs.prepare.outputs.tier2 != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.prepare.outputs.tier2) }}
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/build-image.yml
+    with:
+      image: ${{ toJSON(matrix.image) }}
+    secrets: inherit
+
+  tier3:
+    name: php-node
+    needs: [prepare, tier1, tier2]
+    if: >-
+      !cancelled() && needs.prepare.result == 'success' && needs.tier1.result != 'failure'
+      && needs.tier2.result != 'failure' && needs.prepare.outputs.tier3 != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.prepare.outputs.tier3) }}
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/build-image.yml
+    with:
+      image: ${{ toJSON(matrix.image) }}
+    secrets: inherit
+
+  build-result:
+    name: build-result
+    if: always()
+    needs: [prepare, tier1, tier2, tier3]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check every tier
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
+          if jq -e 'any(.[]; .result == "failure" or .result == "cancelled")' <<<"$NEEDS" >/dev/null; then
+            echo "::error::At least one image failed to build or test"
+            exit 1
+          fi
+
+  cleanup:
+    name: prune staging images
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    continue-on-error: true # the package only exists once a PR has been built
+    permissions:
+      packages: write
+    steps:
+      - name: Staging package name
+        id: pkg
+        env:
+          REPO: ${{ github.event.repository.name }}
+        run: echo "name=${REPO,,}-staging" >> "$GITHUB_OUTPUT"
+      - uses: actions/delete-package-versions@e5bc658cc4c965c472efe991f8beea3981499c55 # v5.0.0
+        with:
+          package-name: ${{ steps.pkg.outputs.name }}
+          package-type: container
+          min-versions-to-keep: 100

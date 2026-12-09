@@ -1,0 +1,365 @@
+# Docker image build matrix: the single source of truth for every image CI builds.
+#
+# Tiers (each built FROM the previous one; CI runs them as chained matrix jobs):
+#   1. base_images        webo3/alpine-base, webo3/debian-base   (OS + common CI tools)
+#      standalone_images  webo3/rsync                            (no parent in this repo)
+#   2. php_images         webo3/php:<php>[-alpine]               (PHP + extensions + Composer)
+#   3. php_node_images    webo3/php:<php>-node<N>[-alpine]       (adds Node.js, npm, yarn)
+#
+# Fields:
+#   tags     Tags to publish. The first one is the image's id; children reference it in `base:`.
+#            Base/standalone tags include the repository (alpine-base:3.24); PHP tags don't
+#            (they all go to the `php` repository).
+#   from / php / node
+#            Exact upstream images, pinned to a patch version. Renovate bumps these
+#            (see renovate.json) and CI rebuilds whatever changed, plus its children.
+#   base     Parent image id (first tag of an entry in the previous tier).
+#   frozen   Upstream no longer publishes updates (EOL). Frozen images are skipped by the
+#            weekly and automatic builds; build them on demand with the workflow's
+#            "include_frozen" input. Children of a frozen entry must be frozen too.
+#   skip_extensions
+#            (php entries) Extensions the smoke test should not require for this version.
+#
+# New PHP / Node / OS release lines are NOT added by Renovate: it lists them on its
+# Dependency Dashboard and you add the entries here by hand.
+
+registry: docker.io/webo3
+# PR builds push here (ghcr.io/<owner>/<repo>-staging) so later tiers can build on them.
+staging_registry: ghcr.io
+platforms:
+  - linux/amd64
+  - linux/arm64
+
+# =============================================================================
+# TIER 1: base OS images
+# =============================================================================
+base_images:
+  - distro: alpine
+    from: alpine:3.12.12
+    frozen: true
+    tags: ["alpine-base:3.12"]
+
+  - distro: alpine
+    from: alpine:3.15.11
+    frozen: true
+    tags: ["alpine-base:3.15"]
+
+  - distro: alpine
+    from: alpine:3.16.9
+    frozen: true
+    tags: ["alpine-base:3.16"]
+
+  - distro: alpine
+    from: alpine:3.20.10
+    frozen: true
+    tags: ["alpine-base:3.20"]
+
+  - distro: alpine
+    from: alpine:3.22.8
+    tags: ["alpine-base:3.22"]
+
+  - distro: alpine
+    from: alpine:3.24.4
+    tags: ["alpine-base:3.24", "alpine-base:latest"]
+
+  - distro: debian
+    from: debian:stretch-slim
+    frozen: true
+    tags: ["debian-base:stretch"]
+
+  - distro: debian
+    from: debian:buster-slim
+    frozen: true
+    tags: ["debian-base:buster"]
+
+  - distro: debian
+    from: debian:11.11-slim
+    frozen: true
+    tags: ["debian-base:bullseye"]
+
+  - distro: debian
+    from: debian:12.15-slim
+    tags: ["debian-base:bookworm", "debian-base:latest"]
+
+# =============================================================================
+# TIER 1: standalone images (the upstream FROM is pinned inside each Dockerfile)
+# =============================================================================
+standalone_images:
+  - dockerfile: rsync/Dockerfile
+    context: rsync
+    smoke: rsync --version && ssh -V
+    tags: ["rsync:latest"]
+
+# =============================================================================
+# TIER 2: PHP images
+# =============================================================================
+php_images:
+  # --- Alpine ---------------------------------------------------------------
+  - base: alpine-base:3.12
+    php: php:7.2.34-fpm-alpine3.12
+    frozen: true
+    tags: [7.2-alpine]
+
+  - base: alpine-base:3.15
+    php: php:7.3.33-fpm-alpine3.15
+    frozen: true
+    tags: [7.3-alpine]
+
+  - base: alpine-base:3.16
+    php: php:7.4.33-fpm-alpine3.16
+    frozen: true
+    tags: [7.4-alpine]
+
+  - base: alpine-base:3.16
+    php: php:8.0.30-fpm-alpine3.16
+    frozen: true
+    tags: [8.0-alpine]
+
+  - base: alpine-base:3.20
+    php: php:8.1.32-fpm-alpine3.20
+    frozen: true
+    tags: [8.1-alpine]
+
+  # Upstream stopped publishing alpine3.20 variants, so 8.2-alpine no longer gets
+  # PHP 8.2 patches (PHP 8.2 itself is EOL on 2026-12-31).
+  - base: alpine-base:3.20
+    php: php:8.2.28-fpm-alpine3.20
+    frozen: true
+    tags: [8.2-alpine]
+
+  - base: alpine-base:3.24
+    php: php:8.3.37-fpm-alpine3.24
+    tags: [8.3-alpine]
+
+  - base: alpine-base:3.24
+    php: php:8.4.28-fpm-alpine3.24
+    tags: [8.4-alpine]
+
+  - base: alpine-base:3.24
+    php: php:8.5.13-fpm-alpine3.24
+    tags: [8.5-alpine]
+
+  # --- Debian (PHP 5.6, 7.0 and 7.1 are Debian-only) -------------------------
+  - base: debian-base:stretch
+    php: php:5.6.40-fpm-stretch
+    frozen: true
+    tags: ["5.6", 5.6-stretch]
+
+  - base: debian-base:stretch
+    php: php:7.0.33-fpm-stretch
+    frozen: true
+    tags: ["7.0", 7.0-stretch]
+
+  - base: debian-base:stretch
+    php: php:7.1.33-fpm-stretch
+    frozen: true
+    tags: ["7.1", 7.1-stretch]
+
+  - base: debian-base:buster
+    php: php:7.2.34-fpm-buster
+    frozen: true
+    tags: ["7.2", 7.2-buster]
+
+  - base: debian-base:buster
+    php: php:7.3.33-fpm-buster
+    frozen: true
+    tags: ["7.3", 7.3-buster]
+
+  - base: debian-base:bullseye
+    php: php:7.4.33-fpm-bullseye
+    frozen: true
+    tags: ["7.4", 7.4-bullseye]
+
+  - base: debian-base:bullseye
+    php: php:8.0.30-fpm-bullseye
+    frozen: true
+    tags: ["8.0", 8.0-bullseye]
+
+  - base: debian-base:bookworm
+    php: php:8.1.34-fpm-bookworm
+    frozen: true
+    tags: ["8.1", 8.1-bookworm]
+
+  - base: debian-base:bookworm
+    php: php:8.2.36-fpm-bookworm
+    tags: ["8.2", 8.2-bookworm]
+
+  - base: debian-base:bookworm
+    php: php:8.3.37-fpm-bookworm
+    tags: ["8.3", 8.3-bookworm]
+
+  - base: debian-base:bookworm
+    php: php:8.4.28-fpm-bookworm
+    tags: ["8.4", 8.4-bookworm]
+
+  - base: debian-base:bookworm
+    php: php:8.5.13-fpm-bookworm
+    tags: ["8.5", 8.5-bookworm, latest]
+
+# =============================================================================
+# TIER 3: PHP + Node images
+# The node image's OS release may differ from the PHP base's (e.g. Node 20 has no
+# alpine3.24 build); only the Node binaries are copied, which run fine on newer releases.
+# =============================================================================
+php_node_images:
+  # --- Alpine ---------------------------------------------------------------
+  - base: 7.2-alpine
+    node: node:16.13.1-alpine3.12
+    frozen: true
+    tags: [7.2-node16-alpine]
+
+  - base: 7.3-alpine
+    node: node:16.18.1-alpine3.15
+    frozen: true
+    tags: [7.3-node16-alpine]
+
+  - base: 7.4-alpine
+    node: node:18.16.0-alpine3.16
+    frozen: true
+    tags: [7.4-node18-alpine]
+
+  - base: 8.0-alpine
+    node: node:18.16.0-alpine3.16
+    frozen: true
+    tags: [8.0-node18-alpine]
+
+  - base: 8.0-alpine
+    node: node:20.2.0-alpine3.16
+    frozen: true
+    tags: [8.0-node20-alpine]
+
+  - base: 8.1-alpine
+    node: node:18.20.8-alpine3.20
+    frozen: true
+    tags: [8.1-node18-alpine]
+
+  - base: 8.1-alpine
+    node: node:20.19.2-alpine3.20
+    frozen: true
+    tags: [8.1-node20-alpine]
+
+  - base: 8.2-alpine
+    node: node:18.20.8-alpine3.20
+    frozen: true
+    tags: [8.2-node18-alpine]
+
+  - base: 8.2-alpine
+    node: node:20.19.2-alpine3.20
+    frozen: true
+    tags: [8.2-node20-alpine]
+
+  - base: 8.2-alpine
+    node: node:22.16.0-alpine3.20
+    frozen: true
+    tags: [8.2-node22-alpine]
+
+  - base: 8.3-alpine
+    node: node:20.20.2-alpine3.23
+    frozen: true
+    tags: [8.3-node20-alpine]
+
+  - base: 8.3-alpine
+    node: node:22.23.5-alpine3.24
+    tags: [8.3-node22-alpine]
+
+  - base: 8.4-alpine
+    node: node:20.20.2-alpine3.23
+    frozen: true
+    tags: [8.4-node20-alpine]
+
+  - base: 8.4-alpine
+    node: node:22.23.5-alpine3.24
+    tags: [8.4-node22-alpine]
+
+  - base: 8.4-alpine
+    node: node:24.23.0-alpine3.24
+    tags: [8.4-node24-alpine]
+
+  - base: 8.4-alpine
+    node: node:26.14.0-alpine3.24
+    tags: [8.4-node26-alpine]
+
+  - base: 8.5-alpine
+    node: node:22.23.5-alpine3.24
+    tags: [8.5-node22-alpine]
+
+  - base: 8.5-alpine
+    node: node:24.23.0-alpine3.24
+    tags: [8.5-node24-alpine]
+
+  - base: 8.5-alpine
+    node: node:26.14.0-alpine3.24
+    tags: [8.5-node26-alpine]
+
+  # --- Debian ---------------------------------------------------------------
+  - base: "7.2"
+    node: node:18.20.3-buster-slim
+    frozen: true
+    tags: [7.2-node18, 7.2-node18-buster]
+
+  - base: "7.3"
+    node: node:18.20.3-buster-slim
+    frozen: true
+    tags: [7.3-node18, 7.3-node18-buster]
+
+  - base: "7.4"
+    node: node:18.20.8-bullseye-slim
+    frozen: true
+    tags: [7.4-node18, 7.4-node18-bullseye]
+
+  - base: "8.0"
+    node: node:20.20.2-bullseye-slim
+    frozen: true
+    tags: [8.0-node20, 8.0-node20-bullseye]
+
+  - base: "8.1"
+    node: node:20.20.2-bookworm-slim
+    frozen: true
+    tags: [8.1-node20, 8.1-node20-bookworm]
+
+  - base: "8.2"
+    node: node:20.20.2-bookworm-slim
+    frozen: true
+    tags: [8.2-node20, 8.2-node20-bookworm]
+
+  - base: "8.2"
+    node: node:22.23.5-bookworm-slim
+    tags: [8.2-node22, 8.2-node22-bookworm]
+
+  - base: "8.3"
+    node: node:20.20.2-bookworm-slim
+    frozen: true
+    tags: [8.3-node20, 8.3-node20-bookworm]
+
+  - base: "8.3"
+    node: node:22.23.5-bookworm-slim
+    tags: [8.3-node22, 8.3-node22-bookworm]
+
+  - base: "8.4"
+    node: node:20.20.2-bookworm-slim
+    frozen: true
+    tags: [8.4-node20, 8.4-node20-bookworm]
+
+  - base: "8.4"
+    node: node:22.23.5-bookworm-slim
+    tags: [8.4-node22, 8.4-node22-bookworm]
+
+  - base: "8.4"
+    node: node:24.23.0-bookworm-slim
+    tags: [8.4-node24, 8.4-node24-bookworm]
+
+  - base: "8.4"
+    node: node:26.14.0-bookworm-slim
+    tags: [8.4-node26, 8.4-node26-bookworm]
+
+  - base: "8.5"
+    node: node:22.23.5-bookworm-slim
+    tags: [8.5-node22, 8.5-node22-bookworm]
+
+  - base: "8.5"
+    node: node:24.23.0-bookworm-slim
+    tags: [8.5-node24, 8.5-node24-bookworm]
+
+  - base: "8.5"
+    node: node:26.14.0-bookworm-slim
+    tags: [8.5-node26, 8.5-node26-bookworm]

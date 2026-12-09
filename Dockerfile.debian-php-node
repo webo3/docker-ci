@@ -1,0 +1,43 @@
+# PHP + Node Debian Image (built from base PHP image)
+# This adds Node.js to the pre-built PHP base image for maximum build efficiency
+# BASE_IMAGE (our PHP image) and NODE_IMAGE (e.g. node:22.23.5-...) come from
+# build-matrix.yaml; build locally with ./scripts/build-local.sh <tag>
+
+ARG BASE_IMAGE
+ARG NODE_IMAGE
+
+# Stage 1: Node.js base (for copying binaries later)
+FROM ${NODE_IMAGE} AS node-base
+
+# Stage 2: Build from our PHP image
+FROM ${BASE_IMAGE}
+
+# Install nodejs, npm, and yarn from official node image
+# Copy binaries and libraries first
+COPY --from=node-base /usr/local/bin/node /usr/local/bin/node
+COPY --from=node-base /usr/local/lib/node_modules /usr/local/lib/node_modules
+COPY --from=node-base /opt /opt
+
+# Create symlinks for npm, npx, and yarn
+# npm and npx are usually symlinks to their respective bin files in node_modules.
+# Node <= 24 images bundle Yarn 1.x under /opt/yarn-v*; Node 26+ images no longer
+# ship Yarn (or Corepack), so install Yarn 1.x from npm to keep `yarn` available
+# in every PHP+Node variant.
+RUN ln -sf /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -sf /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
+    && YARN_DIR="$(ls -d /opt/yarn-v* 2>/dev/null | head -n 1)" \
+    && if [ -n "$YARN_DIR" ]; then \
+           ln -sf "$YARN_DIR/bin/yarn" /usr/local/bin/yarn \
+           && ln -sf "$YARN_DIR/bin/yarnpkg" /usr/local/bin/yarnpkg; \
+       else \
+           npm install -g yarn@1 && npm cache clean --force; \
+       fi
+
+# Verify installations
+RUN node --version && \
+    npm --version && \
+    yarn --version && \
+    # Clean up any unnecessary files from node to save space
+    find /usr/local/lib/node_modules/npm -name 'test' -o -name 'tests' -o -name '*.md' 2>/dev/null | xargs rm -rf || true
+
+WORKDIR /app

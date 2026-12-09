@@ -1,0 +1,83 @@
+# Base Debian Image with Common Tools
+# This is the foundation layer containing only essential system tools
+# All other images (PHP, Node, etc.) should be built FROM this image
+# FROM_IMAGE (e.g. debian:12.15-slim) comes from build-matrix.yaml; build locally with:
+#   ./scripts/build-local.sh debian-base:bookworm
+
+ARG FROM_IMAGE
+
+FROM ${FROM_IMAGE}
+
+# Re-declare ARG after FROM
+ARG FROM_IMAGE
+
+# Prevent interactive prompts during package installation
+ENV DEBIAN_FRONTEND=noninteractive
+
+# For archived Debian releases (bullseye, buster, stretch), switch to archive.debian.org
+# These releases are EOL and no longer available on regular mirrors. Bullseye (LTS ended
+# 2026-08-31) still has its indexes on deb.debian.org, but the security pool files have
+# moved to the archive, so installs 404 unless the whole release is pointed there.
+# Unlike stretch/buster, bullseye-updates still exists on the archive, so it is kept.
+RUN . /etc/os-release \
+    && case "$VERSION_CODENAME" in \
+        stretch|buster|bullseye) \
+            sed -i 's/deb.debian.org/archive.debian.org/g' /etc/apt/sources.list && \
+            sed -i 's|security.debian.org|archive.debian.org|g' /etc/apt/sources.list && \
+            sed -i '/stretch-updates/d' /etc/apt/sources.list && \
+            sed -i '/buster-updates/d' /etc/apt/sources.list ;; \
+    esac
+
+# Install common system tools and runtime dependencies
+# These are needed by most application images regardless of language.
+# `apt-get upgrade` pulls in security fixes for packages already in the upstream image,
+# so the weekly CI rebuild ships them without waiting for a new Debian image.
+RUN apt-get update && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends \
+        # Shell and core utilities
+        bash \
+        ca-certificates \
+        # Version control and file transfer
+        git \
+        rsync \
+        openssh-client \
+        # Network and security
+        openssl \
+        wget \
+        curl \
+        gnupg \
+        # Compression utilities
+        brotli \
+        bzip2 \
+        gzip \
+        tar \
+        unzip \
+        zlib1g \
+        # Build essentials (needed by many compiled extensions)
+        libstdc++6 \
+        # Required for AWS CLI v2
+        groff \
+        less \
+    && update-ca-certificates \
+    # Clean apt cache
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
+
+# Install AWS CLI v2 (official method)
+RUN ARCH=$(uname -m) \
+    && if [ "$ARCH" = "x86_64" ]; then ARCH="x86_64"; elif [ "$ARCH" = "aarch64" ]; then ARCH="aarch64"; fi \
+    && curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-${ARCH}.zip" -o "/tmp/awscliv2.zip" \
+    && unzip -q /tmp/awscliv2.zip -d /tmp \
+    && /tmp/aws/install \
+    && rm -rf /tmp/aws /tmp/awscliv2.zip \
+    && aws --version
+
+# Set bash as default shell
+SHELL ["/bin/bash", "-c"]
+
+WORKDIR /app
+
+# Add metadata
+LABEL maintainer="webo3" \
+      description="Base Debian image with common system tools" \
+      org.opencontainers.image.base.name="${FROM_IMAGE}"

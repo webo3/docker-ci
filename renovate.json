@@ -1,0 +1,132 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "labels": [
+    "dependencies"
+  ],
+  "dependencyDashboard": {
+    "header": "Patch and security releases of the pinned PHP, Node.js, Alpine and Debian images get a PR that merges itself once the `build-result` check is green; merging rebuilds and publishes the affected images.\n\n**New release lines** (PHP 8.6, Node.js 28, Alpine 3.25, Debian 14, ...) are only listed below under *Pending Approval*. Do not approve them: that would replace an existing line. Add a new entry to `build-matrix.yaml` instead."
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Upstream images pinned in build-matrix.yaml (from:, php:, node:). A pin followed by `frozen: true` gets depType \"frozen\" and is disabled below.",
+      "managerFilePatterns": [
+        "/^build-matrix\\.yaml$/"
+      ],
+      "matchStrings": [
+        "\\n\\s*(?:-\\s*)?(?:from|php|node):\\s*[\"']?(?<depName>[a-z0-9][a-z0-9._/-]*):(?<currentValue>[A-Za-z0-9._-]+)[\"']?[ \\t]*\\n\\s*(?:(?<depType>frozen):\\s*true)?"
+      ],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Merge non-major updates automatically once CI is green",
+      "matchUpdateTypes": [
+        "patch",
+        "minor",
+        "digest",
+        "pin",
+        "pinDigest"
+      ],
+      "automerge": true
+    },
+    {
+      "description": "Offer the patch release (8.4.27 -> 8.4.28) separately from the next minor line (8.5)",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "php",
+        "alpine"
+      ],
+      "separateMinorPatch": true
+    },
+    {
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "php"
+      ],
+      "groupName": "PHP releases"
+    },
+    {
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "node"
+      ],
+      "groupName": "Node.js releases"
+    },
+    {
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "alpine",
+        "debian"
+      ],
+      "groupName": "OS base images"
+    },
+    {
+      "matchPackageNames": [
+        "ghcr.io/mlocati/php-extension-installer"
+      ],
+      "groupName": "php-extension-installer"
+    },
+    {
+      "matchManagers": [
+        "github-actions"
+      ],
+      "groupName": "GitHub Actions"
+    },
+    {
+      "description": "New PHP / Alpine lines: dashboard only, add a matrix entry instead",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "php",
+        "alpine"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "major"
+      ],
+      "dependencyDashboardApproval": true,
+      "automerge": false
+    },
+    {
+      "description": "New Node.js / Debian major versions: dashboard only, add a matrix entry instead",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "node",
+        "debian"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "dependencyDashboardApproval": true,
+      "automerge": false
+    },
+    {
+      "description": "Frozen (EOL) lines in build-matrix.yaml get no updates",
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "matchDepTypes": [
+        "frozen"
+      ],
+      "enabled": false
+    }
+  ]
+}
