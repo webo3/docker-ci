@@ -16,6 +16,9 @@ Plan modes:
   schedule  Every non-frozen image (weekly rebuild for OS security fixes).
   dispatch  --images "all" or a comma-separated list of tags.
 
+  --check-upstream fails the plan when an upstream image of a selected image is not on
+  Docker Hub for every platform yet (Docker Hub publishes each architecture separately).
+
 YAML is read with PyYAML when installed, otherwise with `yq -o=json`.
 """
 from __future__ import annotations
@@ -28,6 +31,8 @@ import re
 import shlex
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -405,8 +410,93 @@ def select_named(m: Matrix, names: list[str], include_frozen: bool, with_childre
 
 
 # ---------------------------------------------------------------------------
+# Upstream availability (Docker Hub publishes each architecture separately)
+# ---------------------------------------------------------------------------
+
+HUB_TAG_URL = "https://hub.docker.com/v2/repositories/{repo}/tags/{tag}"
+FROM_RE = re.compile(r"^\s*FROM\s+(?:--platform=\S+\s+)?(\S+)", re.IGNORECASE | re.MULTILINE)
+
+
+def upstream_refs(img: Image) -> list[str]:
+    """The pinned upstream images an image is built from."""
+    refs = [img.pin] if img.kind in PIN_FIELD and img.pin else []
+    if img.kind == "standalone":
+        text = (Source().read(img.dockerfile) or b"").decode()
+        refs += [r for r in FROM_RE.findall(text) if "$" not in r]
+    return refs
+
+
+def hub_repo_tag(ref: str) -> tuple[str, str] | None:
+    """Docker Hub repository and tag of an image reference; None for other registries."""
+    name, _, tag = ref.rpartition(":")
+    if not name or "/" in tag or "@" in ref:
+        return None
+    first = name.split("/", 1)[0]
+    if "/" in name and ("." in first or ":" in first or first == "localhost"):
+        if first not in ("docker.io", "index.docker.io"):
+            return None
+        name = name.split("/", 1)[1]
+    return (name if "/" in name else f"library/{name}"), tag
+
+
+def hub_platforms(repo: str, tag: str) -> set[str] | None:
+    """Platforms Docker Hub lists for repo:tag (empty if the tag doesn't exist), None if unknown."""
+    req = urllib.request.Request(HUB_TAG_URL.format(repo=repo, tag=tag),
+                                 headers={"User-Agent": "docker-ci-matrix"})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            data = json.load(r)
+    except urllib.error.HTTPError as e:
+        return set() if e.code == 404 else None
+    except (urllib.error.URLError, TimeoutError, ValueError):
+        return None
+    platforms = set()
+    for image in data.get("images") or []:
+        os_, arch = image.get("os"), image.get("architecture")
+        if os_ and arch and arch != "unknown":  # "unknown" entries are attestations
+            platforms.add(f"{os_}/{arch}")
+            if image.get("variant"):
+                platforms.add(f"{os_}/{arch}/{image['variant']}")
+    return platforms
+
+
+def check_upstream(m: Matrix, selected: set[str]) -> list[str]:
+    """Upstream images of the selected images that are missing on Docker Hub or lack a platform."""
+    needed: dict[str, set[str]] = {}
+    for img in m.images:
+        if img.id in selected:
+            for ref in upstream_refs(img):
+                needed.setdefault(ref, set()).update(img.platforms)
+    problems = []
+    for ref, platforms in sorted(needed.items()):
+        hub = hub_repo_tag(ref)
+        if hub is None:
+            continue
+        found = hub_platforms(*hub)
+        if found is None:
+            annotate("warning", f"Could not check {ref} on Docker Hub; building anyway")
+        elif not found:
+            problems.append(f"{ref} does not exist on Docker Hub")
+        elif missing := sorted(p for p in platforms if p not in found):
+            have = ", ".join(sorted(p for p in found if p.count("/") == 1)) or "nothing"
+            problems.append(f"{ref} is not on Docker Hub for {', '.join(missing)} yet (it has {have})")
+    return problems
+
+
+# ---------------------------------------------------------------------------
 # Output
 # ---------------------------------------------------------------------------
+
+UPSTREAM_HINT = ("Nothing was built. Docker Hub publishes each architecture separately, often hours "
+                 "apart. Re-run this workflow (Re-run failed jobs) once every platform is out.")
+
+
+def annotate(level: str, message: str) -> None:
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        print(f"::{level}::{message}")
+    else:
+        print(f"{level}: {message}", file=sys.stderr)
+
 
 def build_item(m: Matrix, img: Image, selected: set[str], staging: str | None, pr: str | None) -> dict:
     def ref(i: Image) -> str:
@@ -455,8 +545,14 @@ def write_outputs(outputs: dict[str, str]) -> None:
             print(f"{k}={v}")
 
 
-def write_summary(m: Matrix, selected: set[str], reason: str, items: list[dict]) -> None:
-    lines = [f"### Images to build: {len(items)}", "", f"Selection: {reason}", ""]
+def write_summary(m: Matrix, selected: set[str], reason: str, items: list[dict],
+                  problems: list[str]) -> None:
+    lines = []
+    if problems:
+        lines += ["### Upstream images not ready", ""]
+        lines += [f"- {p}" for p in problems]
+        lines += ["", UPSTREAM_HINT, ""]
+    lines += [f"### Images to build: {len(items)}", "", f"Selection: {reason}", ""]
     if items:
         lines += ["| Tier | Image | Upstream | Tags |", "|---|---|---|---|"]
         for item in items:
@@ -530,8 +626,14 @@ def cmd_plan(args) -> int:
         outputs[f"tier{tier}"] = json.dumps([i for i in items if m.by_id[i["id"]].tier == tier],
                                             separators=(",", ":"))
     outputs["count"] = str(len(items))
+    problems = check_upstream(m, selected) if args.check_upstream else []
     write_outputs(outputs)
-    write_summary(m, selected, reason, items)
+    write_summary(m, selected, reason, items, problems)
+    if problems:
+        for p in problems:
+            annotate("error", p)
+        annotate("error", UPSTREAM_HINT)
+        return 1
     return 0
 
 
@@ -594,6 +696,8 @@ def main(argv: list[str]) -> int:
     pp.add_argument("--with-children", action="store_true", help="dispatch: also build descendants")
     pp.add_argument("--pr", help="pr: pull request number")
     pp.add_argument("--repository", help="pr: owner/repo, for the staging registry path")
+    pp.add_argument("--check-upstream", action="store_true",
+                    help="fail if an upstream image is not on Docker Hub for every platform yet")
     pp.set_defaults(func=cmd_plan)
 
     bp = sub.add_parser("build-local", help="build one image locally and smoke-test it (no push)")
