@@ -1,3 +1,4 @@
+# check=skip=InvalidDefaultArgInFrom
 # Base PHP Debian Image
 # This is built FROM the base Debian image with common tools
 # Contains PHP with extensions and Composer

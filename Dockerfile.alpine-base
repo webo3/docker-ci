@@ -1,3 +1,4 @@
+# check=skip=InvalidDefaultArgInFrom
 # Base Alpine Image with Common Tools
 # This is the foundation layer containing only essential system tools
 # All other images (PHP, Node, etc.) should be built FROM this image
