@@ -48,22 +48,24 @@
       "separateMinorPatch": true
     },
     {
+      "description": "One PR per PHP line (PHP 8.4, PHP 8.5, ...), so an image that is late or fails for one line doesn't hold back the others",
       "matchDatasources": [
         "docker"
       ],
       "matchPackageNames": [
         "php"
       ],
-      "groupName": "PHP releases"
+      "groupName": "PHP {{{newMajor}}}.{{{newMinor}}}"
     },
     {
+      "description": "One PR per Node.js major version (Node.js 22, Node.js 24, ...), for the same reason",
       "matchDatasources": [
         "docker"
       ],
       "matchPackageNames": [
         "node"
       ],
-      "groupName": "Node.js releases"
+      "groupName": "Node.js {{{newMajor}}}"
     },
     {
       "matchDatasources": [

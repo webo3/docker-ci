@@ -21,8 +21,8 @@ Docker images for CI pipelines, built and published by GitHub Actions for `linux
   `build-matrix.yaml`.
 - **Merge to `main`:** the same images are published to Docker Hub.
 - **Every Monday:** all maintained images are rebuilt to pick up OS security fixes.
-- **Renovate** opens PRs for PHP, Node.js and OS patch releases, and for GitHub Actions
-  updates. They merge themselves once CI passes.
+- **Renovate** opens PRs for PHP, Node.js and OS patch releases (one PR per PHP or Node.js
+  version), and for GitHub Actions updates. They merge themselves once CI passes.
 
 | Path | Role |
 |---|---|
