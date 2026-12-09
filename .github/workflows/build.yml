@@ -45,7 +45,7 @@ jobs:
   prepare:
     # PRs from forks have no access to the registries' credentials.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       actions: read
@@ -158,7 +158,7 @@ jobs:
     name: build-result
     if: always()
     needs: [prepare, tier1, tier2, tier3]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - name: Check every tier
         env:
@@ -173,7 +173,7 @@ jobs:
   cleanup:
     name: prune staging images
     if: github.event_name == 'schedule'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     continue-on-error: true # the package only exists once a PR has been built
     permissions:
       packages: write
