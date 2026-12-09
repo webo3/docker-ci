@@ -87,16 +87,18 @@ jobs:
           INCLUDE_FROZEN: ${{ inputs.include_frozen }}
           WITH_CHILDREN: ${{ inputs.with_children }}
         run: |
+          # --check-upstream: fail before building anything if an upstream image is not on
+          # Docker Hub for every platform yet (arm64 often lands hours after amd64).
           case "$EVENT" in
             push)
-              python3 ci/matrix.py plan --mode push --base-ref "$BASELINE" ;;
+              python3 ci/matrix.py plan --check-upstream --mode push --base-ref "$BASELINE" ;;
             pull_request)
-              python3 ci/matrix.py plan --mode pr --base-ref "$PR_BASE" \
+              python3 ci/matrix.py plan --check-upstream --mode pr --base-ref "$PR_BASE" \
                 --pr "$PR_NUMBER" --repository "$GITHUB_REPOSITORY" ;;
             schedule)
-              python3 ci/matrix.py plan --mode schedule ;;
+              python3 ci/matrix.py plan --check-upstream --mode schedule ;;
             workflow_dispatch)
-              args=(--mode dispatch --images "$IMAGES")
+              args=(--check-upstream --mode dispatch --images "$IMAGES")
               [ "$INCLUDE_FROZEN" = true ] && args+=(--include-frozen)
               [ "$WITH_CHILDREN" = true ] && args+=(--with-children)
               python3 ci/matrix.py plan "${args[@]}" ;;

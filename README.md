@@ -68,6 +68,13 @@ Add `frozen: true` on the line right after the pin. Images built on it must be f
 
 Frozen images stay on Docker Hub but are no longer rebuilt or updated by Renovate.
 
+### Fix a PR that says "Upstream images not ready"
+
+Docker Hub publishes each architecture of an image separately; arm64 often comes hours after
+amd64. CI checks this before building, and the PR fails at once with the missing image and
+architecture. Once it is published, click *Re-run failed jobs* on the run, or tick the PR's
+checkbox on Renovate's *Dependency Dashboard*.
+
 ### Rebuild an image by hand
 
 *Actions → build → Run workflow*:
