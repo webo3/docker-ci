@@ -30,6 +30,16 @@ platforms:
   - linux/amd64
   - linux/arm64
 
+# A PR that changes the CI itself (.github/workflows/ or ci/) changes no image, so it
+# would build nothing. It builds these images to staging instead, so workflow and
+# smoke-test changes are tested before they merge. List one non-frozen image of each
+# kind, parents before their children.
+canary:
+  - alpine-base:3.24
+  - rsync:latest
+  - 8.5-alpine
+  - 8.5-node26-alpine
+
 # =============================================================================
 # TIER 1: base OS images
 # =============================================================================
