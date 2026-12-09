@@ -1,3 +1,4 @@
+# check=skip=InvalidDefaultArgInFrom
 # PHP + Node Debian Image (built from base PHP image)
 # This adds Node.js to the pre-built PHP base image for maximum build efficiency
 # BASE_IMAGE (our PHP image) and NODE_IMAGE (e.g. node:22.23.5-...) come from
