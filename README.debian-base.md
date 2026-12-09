@@ -9,12 +9,13 @@ Source: [github.com/webo3/docker-ci](https://github.com/webo3/docker-ci)
 
 | Tag | Debian | Status |
 |---|---|---|
+| `trixie` | 13 | Maintained |
 | `bookworm`, `latest` | 12 | Maintained |
 | `bullseye` | 11 | No longer updated |
 | `buster` | 10 | No longer updated |
 | `stretch` | 9 | No longer updated |
 
-`bookworm` is rebuilt for every Debian point release, and weekly for security fixes. The older
+`trixie` and `bookworm` are rebuilt for every Debian point release, and weekly for security fixes. The older
 tags install packages from `archive.debian.org`.
 
 ## Included
