@@ -214,6 +214,15 @@ php_images:
     php: php:8.5.13-fpm-bookworm
     tags: ["8.5", 8.5-bookworm, latest]
 
+  # Debian 13 (trixie) variants. The unsuffixed tags ("8.4", "8.5") stay on bookworm.
+  - base: debian-base:trixie
+    php: php:8.4.28-fpm-trixie
+    tags: [8.4-trixie]
+
+  - base: debian-base:trixie
+    php: php:8.5.13-fpm-trixie
+    tags: [8.5-trixie]
+
 # =============================================================================
 # TIER 3: PHP + Node images
 # The node image's OS release may differ from the PHP base's (e.g. Node 20 has no
@@ -381,3 +390,28 @@ php_node_images:
   - base: "8.5"
     node: node:26.15.0-bookworm-slim
     tags: [8.5-node26, 8.5-node26-bookworm]
+
+  # Debian 13 (trixie) variants
+  - base: 8.4-trixie
+    node: node:22.24.0-trixie-slim
+    tags: [8.4-node22-trixie]
+
+  - base: 8.4-trixie
+    node: node:24.24.0-trixie-slim
+    tags: [8.4-node24-trixie]
+
+  - base: 8.4-trixie
+    node: node:26.15.0-trixie-slim
+    tags: [8.4-node26-trixie]
+
+  - base: 8.5-trixie
+    node: node:22.24.0-trixie-slim
+    tags: [8.5-node22-trixie]
+
+  - base: 8.5-trixie
+    node: node:24.24.0-trixie-slim
+    tags: [8.5-node24-trixie]
+
+  - base: 8.5-trixie
+    node: node:26.15.0-trixie-slim
+    tags: [8.5-node26-trixie]
