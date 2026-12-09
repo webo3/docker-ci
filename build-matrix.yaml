@@ -282,7 +282,7 @@ php_node_images:
     tags: [8.4-node22-alpine]
 
   - base: 8.4-alpine
-    node: node:24.23.0-alpine3.24
+    node: node:24.24.0-alpine3.24
     tags: [8.4-node24-alpine]
 
   - base: 8.4-alpine
@@ -294,7 +294,7 @@ php_node_images:
     tags: [8.5-node22-alpine]
 
   - base: 8.5-alpine
-    node: node:24.23.0-alpine3.24
+    node: node:24.24.0-alpine3.24
     tags: [8.5-node24-alpine]
 
   - base: 8.5-alpine
@@ -355,7 +355,7 @@ php_node_images:
     tags: [8.4-node22, 8.4-node22-bookworm]
 
   - base: "8.4"
-    node: node:24.23.0-bookworm-slim
+    node: node:24.24.0-bookworm-slim
     tags: [8.4-node24, 8.4-node24-bookworm]
 
   - base: "8.4"
@@ -367,7 +367,7 @@ php_node_images:
     tags: [8.5-node22, 8.5-node22-bookworm]
 
   - base: "8.5"
-    node: node:24.23.0-bookworm-slim
+    node: node:24.24.0-bookworm-slim
     tags: [8.5-node24, 8.5-node24-bookworm]
 
   - base: "8.5"
