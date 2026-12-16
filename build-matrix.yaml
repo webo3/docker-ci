@@ -73,7 +73,7 @@ base_images:
     tags: ["alpine-base:3.24", "alpine-base:latest"]
 
   - distro: alpine
-    from: alpine:3.25.0
+    from: alpine:3.25.1
     tags: ["alpine-base:3.25"]
 
   - distro: debian
