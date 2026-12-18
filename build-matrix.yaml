@@ -199,7 +199,7 @@ php_images:
     tags: ["8.1", 8.1-bookworm]
 
   - base: debian-base:bookworm
-    php: php:8.2.36-fpm-bookworm
+    php: php:8.2.37-fpm-bookworm
     tags: ["8.2", 8.2-bookworm]
 
   - base: debian-base:bookworm
