@@ -154,7 +154,7 @@ php_images:
     tags: [8.4-alpine]
 
   - base: alpine-base:3.24
-    php: php:8.5.13-fpm-alpine3.24
+    php: php:8.5.14-fpm-alpine3.24
     tags: [8.5-alpine]
 
   # --- Debian (PHP 5.6, 7.0 and 7.1 are Debian-only) -------------------------
@@ -211,7 +211,7 @@ php_images:
     tags: ["8.4", 8.4-bookworm]
 
   - base: debian-base:bookworm
-    php: php:8.5.13-fpm-bookworm
+    php: php:8.5.14-fpm-bookworm
     tags: ["8.5", 8.5-bookworm, latest]
 
   # Debian 13 (trixie) variants. The unsuffixed tags ("8.4", "8.5") stay on bookworm.
@@ -220,7 +220,7 @@ php_images:
     tags: [8.4-trixie]
 
   - base: debian-base:trixie
-    php: php:8.5.13-fpm-trixie
+    php: php:8.5.14-fpm-trixie
     tags: [8.5-trixie]
 
 # =============================================================================
